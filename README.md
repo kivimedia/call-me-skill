@@ -85,26 +85,40 @@ call-me-skill jump 5    # jump to desktop 5
 The daemon writes a log to `~/.config/call-me-skill/daemon.log` so you can
 see what it's doing. PID lives at `~/.config/call-me-skill/daemon.pid`.
 
-### From a Claude Code skill
+### From Claude Code: `/call-me` and `/call-me-any` (v0.5)
 
-Add it to any Claude Code project as a skill:
-
-```md
----
-name: call-me
-description: Call Ziv out loud when you need his attention
----
-
-When you finish a long task, hit a question you can't answer, or need
-human input, run:
-
-  call-me-skill speak "<one short sentence about what's up>"
-
-Keep the message under 8 words. The skill prepends "{name}, calling from
-desktop {N}, " automatically.
+```bash
+npm install -g github:kivimedia/call-me-skill   # v0.5 is on GitHub; npm still has 0.4
+call-me-skill setup
+call-me-skill any install          # add --codex for the ChatGPT desktop app
 ```
 
-Then in any conversation: `/call-me` and the model will use it.
+`any install` puts three skills in `~/.claude/skills/`, adds two async hooks to
+`~/.claude/settings.json` (backed up first), and lets VS Code open Claude Code
+session links without an "Allow?" dialog.
+
+- **`/call-me <message>`** - the session calls you, then brings its own tab in
+  its own VS Code window to the front once your hands are off the keyboard
+  (`call-me-skill call "<message>"`). Bare `/call-me` = a short "your turn".
+- **`/call-me-any`** - from now on, ANY Claude Code session in VS Code, any
+  Cursor agent chat and any ChatGPT app (Codex) chat that finishes a turn and
+  needs your decision calls you and comes to the front: "Sam, my man, the
+  pricing page session needs your decision." It stays quiet while work is
+  still running, when you already answered, when you are looking at that
+  session, during quiet hours (default 23:00-07:00), and holds the call while
+  a Zoom or Google Meet window is open (optionally also while your Google
+  calendar shows a meeting).
+- **`/call-me-off`** - turns `/call-me-any` off. `/call-me` keeps working.
+
+```bash
+call-me-skill any status                          # health check + last decisions
+call-me-skill any rules --quiet 22:30-07:30       # or --quiet off
+call-me-skill any rules --calendar primary        # needs the gws CLI signed in
+```
+
+No AI tokens are spent deciding when to call; each new spoken sentence uses
+ElevenLabs credits and repeats come from a local cache. How it decides, and
+how the right window is found: [any/README.md](./any/README.md).
 
 ## How it works
 
@@ -138,7 +152,7 @@ v0.1 (shipped):
 - [x] Gender-aware phrasing templates (3 helpers x 3 lengths)
 - [x] Windows desktop number detection
 
-v0.2 (this release):
+v0.2 (shipped):
 - [x] **Hotkey daemon** - background process that listens for:
   - [x] Double-tap Ctrl: jump to the desktop + window of the last call
   - [x] Win+Ctrl+1..9: jump to desktop N (works around the broken built-in shortcut)
@@ -153,6 +167,13 @@ v0.3 (next):
 - [ ] **macOS / Linux** support (Mission Control / GNOME Activities)
 - [ ] **npm publish** to `@kivimedia/call-me-skill`
 - [ ] **Configurable hotkeys** - let users rebind double-Ctrl to triple-Alt etc.
+
+v0.5 (this release):
+- [x] **`call-me-skill call`** - the calling Claude Code session comes to the
+  front (its own tab, its own VS Code window) after the voice
+- [x] **`/call-me-any`** - every session, Cursor chat and ChatGPT app chat that
+  needs your decision calls you; quiet hours and meeting holds
+- [x] **`call-me-skill any install`** - skills + hooks in one step
 
 ## Maintainer notes
 

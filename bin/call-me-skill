@@ -24,6 +24,11 @@ Usage:
   call-me-skill setup                  Run the first-run wizard
   call-me-skill speak "<message>"      Speak a message through your speakers
                                        (composes "{name}, calling from desktop {N}, {message}")
+  call-me-skill call "<message>"       From a Claude Code session in VS Code: bring that
+                                       session's tab to the front, then speak (/call-me)
+  call-me-skill any install [--codex]  Install /call-me, /call-me-any, /call-me-off and the hooks
+  call-me-skill any on | off | status  Any session that finishes and needs your decision calls you
+  call-me-skill any rules [--quiet 23:00-07:00|off] [--meetings on|off] [--calendar primary|off] [--tz Area/City]
   call-me-skill jump <N>               Jump to desktop N (1-based)
   call-me-skill daemon start           Start the background hotkey daemon (one shot)
   call-me-skill daemon stop            Stop the daemon
@@ -133,6 +138,16 @@ async function main() {
         exit(2);
       }
       return;
+    }
+    case 'call': {
+      // Bring THIS Claude Code session's tab to the front, then speak (the /call-me skill).
+      const { callCli } = await import('../any/call.mjs');
+      exit(await callCli(rest));
+    }
+    case 'any': {
+      // /call-me-any: on | off | status | rules | install
+      const { anyCli } = await import('../any/toggle.mjs');
+      exit(await anyCli(rest));
     }
     case 'mode':
       console.error(`"${cmd}" not implemented in v0.2. Planned for v0.3.`);
