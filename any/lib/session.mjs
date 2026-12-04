@@ -275,7 +275,8 @@ export function speakable(text) {
 export function spokenLabel(title, cwd) {
   let t = String(title || '').replace(/…|\.\.\./g, '').replace(/^#\d+\s*/, '');
   t = speakable(t).replace(/[`*_#]/g, '').trim();
-  if (!t) t = cwd ? path.basename(cwd) : 'a session';
+  // Split on both separators: path.basename keeps a whole Windows path on Linux.
+  if (!t) t = (cwd && String(cwd).split(/[\\/]+/).filter(Boolean).pop()) || 'a session';
   const words = t.split(/\s+/);
   return words.length > 7 ? words.slice(0, 7).join(' ') : t;
 }

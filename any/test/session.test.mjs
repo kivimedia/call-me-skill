@@ -102,4 +102,6 @@ test('spokenLabel: strips tab number and ellipsis, caps length', () => {
   assert.equal(spokenLabel('#3 Pricing page redesign…'), 'Pricing page redesign');
   assert.equal(spokenLabel('one two three four five six seven eight nine').split(' ').length, 7);
   assert.equal(spokenLabel('', 'C:\\Users\\me\\projects\\my-app'), 'my-app');
+  assert.equal(spokenLabel('', '/c:/projects/my-app/'), 'my-app');
+  assert.equal(spokenLabel('', ''), 'a session');
 });
