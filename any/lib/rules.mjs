@@ -10,6 +10,7 @@
 //       "windows": true,                           Zoom / Google Meet windows hold calls
 //       "calendars": ["primary"],                  Google calendars to read (needs the gws CLI); [] = off
 //       "titleWords": ["standup"],                 extra words that make an event a meeting
+//       "names": ["Sammy"],                        nicknames used in titles like "Alex / Sammy"
 //       "gws": ["node", "C:/path/to/run-gws.js"]   command that runs gws, when it is not found on its own
 //     } }
 import { spawnSync } from 'node:child_process';
@@ -82,19 +83,20 @@ const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * Does this event title read like a meeting? Meeting words, your extra titleWords, and titles
  * that pair you with someone ("Sam / <you>", "<you> and Sam", "Sam and <you>").
  */
-export function meetingTitle(summary, { name, extraWords = [] } = {}) {
-  // name undefined = the name from `call-me-skill setup`; '' = no name.
+export function meetingTitle(summary, { name, names = [], extraWords = [] } = {}) {
+  // name undefined = the name from `call-me-skill setup`; '' = no name. names = nicknames.
   const words = [...MEETING_WORDS, ...(extraWords || [])].filter(Boolean).map(escRe);
   // \b does not work around Hebrew letters, so those match anywhere.
   const parts = words.map((w) => (/^[\w ]+$/.test(w) ? `\\b${w}\\b` : w));
-  const n = nameRe(name);
-  if (n) parts.push(`\\/\\s*${n}\\b`, `\\b${n}\\s+and\\b`, `\\band\\s+${n}\\b`);
+  for (const n of [nameRe(name), ...(names || []).map((x) => nameRe(x))].filter(Boolean)) {
+    parts.push(`\\/\\s*${n}\\b`, `\\b${n}\\s+and\\b`, `\\band\\s+${n}\\b`);
+  }
   return new RegExp(parts.join('|'), 'i').test(String(summary || ''));
 }
 
 /**
  * Is this Google Calendar event a meeting you are in (as opposed to a task block or a reminder)?
- * opts: { name, extraWords } feed meetingTitle(); name defaults to the one from setup.
+ * opts: { name, names, extraWords } feed meetingTitle(); name defaults to the one from setup.
  */
 export function isMeeting(e, opts = {}) {
   if (!e || e.status === 'cancelled' || !e.start?.dateTime || !e.end?.dateTime) return false; // all-day = not a meeting
@@ -107,7 +109,7 @@ export function isMeeting(e, opts = {}) {
   if (att.some((a) => !a.self && !a.resource)) return true;
   if (e.hangoutLink || e.conferenceData) return true;
   if (VIDEO.test(`${e.location || ''} ${e.description || ''}`)) return true;
-  return meetingTitle(e.summary, { name: opts.name, extraWords: opts.extraWords });
+  return meetingTitle(e.summary, { name: opts.name, names: opts.names, extraWords: opts.extraWords });
 }
 
 function readCache() {
@@ -138,7 +140,7 @@ function fetchMeetings(rules, now) {
     let j;
     try { j = JSON.parse(r.stdout); } catch { throw new Error(`gws calendar ${calendarId}: exit ${r.status} ${(r.error?.message || r.stderr || r.stdout || '').trim().slice(-160)}`); }
     if (j.error) throw new Error(`gws calendar ${calendarId}: ${j.error.message || JSON.stringify(j.error).slice(0, 160)}`);
-    const opts = { extraWords: rules.meetings.titleWords };
+    const opts = { extraWords: rules.meetings.titleWords, names: rules.meetings.names };
     for (const e of j.items || []) if (isMeeting(e, opts)) out.push({ start: e.start.dateTime, end: e.end.dateTime, summary: (e.summary || 'a meeting').trim() });
   }
   return { fetchedAt: now.toISOString(), from: timeMin, to: timeMax, calendars: rules.meetings.calendars, meetings: out };

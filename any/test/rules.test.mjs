@@ -61,6 +61,14 @@ test('meetingTitle: someone else\'s name or no name does not count, extra words 
   assert.equal(meetingTitle('Samantha / Alex', { name: 'Sam' }), false, 'a longer name is not a match');
 });
 
+test('meetingTitle: nicknames pair like the name, and only in the pairing shapes', () => {
+  assert.equal(meetingTitle('Alex / Sammy', { name: 'Sam', names: ['Sammy'] }), true);
+  assert.equal(meetingTitle('Sammy and Alex', { name: 'Sam', names: ['Sammy'] }), true);
+  assert.equal(meetingTitle('Alex / Sammy', { name: 'Sam' }), false, 'no nickname set');
+  assert.equal(meetingTitle('Sammy review notes', { name: 'Sam', names: ['Sammy'] }), false, 'a nickname alone is not a meeting');
+  assert.ok(isMeeting(ev({ summary: 'Alex / Sammy' }), { name: 'Sam', names: ['Sammy'] }));
+});
+
 test('calendarMeetingNow picks the meeting you are in, the latest end when they overlap', () => {
   const list = [
     { start: '2026-12-02T17:00:00+09:00', end: '2026-12-02T18:00:00+09:00', summary: 'A' },

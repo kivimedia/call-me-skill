@@ -26,7 +26,7 @@ This skill creates it.
    force, and that `/call-me-off` turns it off.
    If the status check printed `NO` for the hooks or the VS Code link trust, run
    `call-me-skill any install` and check again. ChatGPT app hooks missing: `call-me-skill any install --codex`.
-   `call-me-skill` not found: say so, and that `npm install -g github:kivimedia/call-me-skill`,
+   `call-me-skill` not found: say so, and that `npm install -g @kivimedia/call-me-skill`,
    then `call-me-skill setup` and `call-me-skill any install`, set it up. Do not install it yourself.
 
 Do not call the user to test it unless they ask; the first real decision will call them.

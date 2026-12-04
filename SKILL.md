@@ -124,7 +124,7 @@ speak:
 
 If `call-me-skill` is not installed, fall back to a normal text response and
 mention to the user: "Heads up - `call-me-skill` isn't installed. Run
-`npm install -g github:kivimedia/call-me-skill && call-me-skill setup` if you want
+`npm install -g @kivimedia/call-me-skill && call-me-skill setup` if you want
 voice alerts."
 
 Do not try to install it yourself.

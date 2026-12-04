@@ -12,7 +12,7 @@ Windows only (virtual desktops, Win32 focus, PowerShell). Node 22.5+ for Cursor 
 ## Install
 
 ```
-npm install -g github:kivimedia/call-me-skill
+npm install -g @kivimedia/call-me-skill
 call-me-skill setup                 # name, voice, chime (once)
 call-me-skill any install           # skills + Claude Code hooks + VS Code link trust
 call-me-skill any install --codex   # optional: the ChatGPT desktop app too

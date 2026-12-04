@@ -1,0 +1,83 @@
+name: Publish @kivimedia/call-me-skill to npm
+
+# npm Trusted Publishing (OIDC): npmjs.com trusts THIS file in kivimedia/call-me-skill, so no npm
+# token exists anywhere to expire, rotate or leak.
+# Setting, on npmjs.com > @kivimedia/call-me-skill > Settings > Trusted Publisher:
+#   GitHub Actions, organization kivimedia, repository call-me-skill, workflow npm-publish.yml.
+#
+# Dispatch only. It refuses a version that is already on npm, so bump package.json first.
+# runs-on MUST stay github-hosted: trusted publishing only accepts hosted runners.
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: "Only prove npm trusts this workflow (exchange a GitHub identity for an npm publish token, then discard it). Publishes nothing."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # The proof without a release: the exact handshake npm publish does under Trusted
+      # Publishing. 201 + a token = npm trusts this file. The token is masked and never used.
+      - name: Prove npm trusts this workflow (check only)
+        if: ${{ inputs.check_only }}
+        run: |
+          id="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).value')"
+          echo "::add-mask::$id"
+          code="$(curl -sS -o exchange.json -w '%{http_code}' -X POST -H "Authorization: Bearer $id" \
+            https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@kivimedia%2Fcall-me-skill)"
+          tok="$(node -p 'try { JSON.parse(require("fs").readFileSync("exchange.json","utf8")).token || "" } catch (e) { "" }')"
+          [ -n "$tok" ] && echo "::add-mask::$tok"
+          rm -f exchange.json
+          echo "npm answered HTTP $code; token issued: $([ -n "$tok" ] && echo yes || echo no)"
+          if [ -z "$tok" ]; then echo "::error::npm does not trust this workflow yet (HTTP $code)"; exit 1; fi
+
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - if: ${{ !inputs.check_only }}
+        run: npm install -g npm@latest && npm --version
+
+      # No `npm ci`: the package is Windows-only ("os": ["win32"]) and the tests need no
+      # dependencies, so the Linux runner does not install them.
+      - name: The package's own tests
+        if: ${{ !inputs.check_only }}
+        run: npm test
+
+      - name: Refuse a version that is already on npm
+        if: ${{ !inputs.check_only }}
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if npm view "@kivimedia/call-me-skill@$v" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "::error::@kivimedia/call-me-skill@$v is already on npm. Bump the version first."
+            exit 1
+          fi
+          echo "publishing @kivimedia/call-me-skill@$v"
+
+      - if: ${{ !inputs.check_only }}
+        run: npm publish --access public --provenance
+
+      - name: Read it back from the registry
+        if: ${{ !inputs.check_only }}
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          for i in $(seq 1 30); do
+            got="$(npm view "@kivimedia/call-me-skill@$v" version --prefer-online --registry https://registry.npmjs.org 2>/dev/null || true)"
+            if [ "$got" = "$v" ]; then echo "npm now serves @kivimedia/call-me-skill@$v (check $i)"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::published, but npm still does not serve $v after five minutes"
+          exit 1

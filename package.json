@@ -1,6 +1,6 @@
 {
   "name": "@kivimedia/call-me-skill",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Voice-alert skill for Claude Code: Claude calls your name when it needs your attention, brings the calling session to the front, and (/call-me-any) calls you from any session that needs your decision.",
   "type": "module",
   "bin": {

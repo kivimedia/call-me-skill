@@ -88,7 +88,7 @@ see what it's doing. PID lives at `~/.config/call-me-skill/daemon.pid`.
 ### From Claude Code: `/call-me` and `/call-me-any` (v0.5)
 
 ```bash
-npm install -g github:kivimedia/call-me-skill   # v0.5 is on GitHub; npm still has 0.4
+npm install -g @kivimedia/call-me-skill
 call-me-skill setup
 call-me-skill any install          # add --codex for the ChatGPT desktop app
 ```
