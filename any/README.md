@@ -37,9 +37,12 @@ Then type `/call-me-any` in Claude Code (or run `call-me-skill any on`).
 ## Quiet hours and meetings
 
 Rules live in `~/.config/call-me-skill/any-rules.json` and survive off/on
-(`call-me-skill any rules --quiet HH:MM-HH:MM|off --meetings on|off --calendar primary|off --tz Area/City`).
+(`call-me-skill any rules --quiet HH:MM-HH:MM|off --meetings on|off --calendar primary|off --tz Area/City --gap <seconds>|off`).
 
 - Quiet hours (default 23:00-07:00, this machine's time zone): skip, never hold.
+- Back-to-back calls (`--gap`, default 0, max 60): calls already take turns; with a gap, the next
+  call waits that many seconds after the previous call ended, so you can answer the session you
+  were just moved to before the next one moves you. The skip checks run after the wait.
 - Meeting = a Zoom meeting / share window or a Google Meet window ("Meet - abc-defg-hij"), or,
   with `--calendar`, a meeting on your Google calendar now (other attendees, a video link, or a
   meeting-style title such as "Sam / <your name>"; task blocks, all-day, "free", declined and

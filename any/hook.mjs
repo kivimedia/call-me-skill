@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { isOn, flagInfo, withLock, alreadyCalled, log, userName } from './lib/state.mjs';
 import { detect, saysStillWorking } from './detect.mjs';
 import { findTranscript, tailEntries, lastAssistantText, stillWaiting, questionAnswered, sessionTitle, spokenLabel, openBackgroundTasks } from './lib/session.mjs';
-import { callSession, waitOutMeeting } from './call.mjs';
+import { callSession, waitOutMeeting, waitForGap } from './call.mjs';
 import { appOf } from './lib/apps.mjs';
 import { appHook } from './app-worker.mjs';
 import { quietNow } from './lib/rules.mjs';
@@ -107,6 +107,9 @@ async function main() {
   }
 
   await withLock(async () => {
+    // Back-to-back calls: give you the rules' gap to answer the last one first. The checks
+    // below run after it, so an ask you answered meanwhile does not ring.
+    await waitForGap((ms) => log({ session: sid, kind, result: `waiting ${Math.round(ms / 1000)} s after the previous call` }));
     // Turned off while this call was held (a meeting, the lock): no call.
     if (!isOn() && process.env.CALL_ME_ANY_FORCE_ON !== '1') { log({ session: sid, kind, result: 'skipped: mode turned off' }); return; }
     const q2 = quietNow();

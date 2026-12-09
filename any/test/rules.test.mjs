@@ -1,7 +1,14 @@
 // node --test any/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quietNow, isMeeting, meetingTitle, calendarMeetingNow, localMinutes } from '../lib/rules.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+// The stamp file must point at a scratch file BEFORE state.mjs loads: the live one gates real calls.
+const STAMP = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cma-gap-')), 'last-call-end.json');
+process.env.CALL_ME_ANY_LAST_CALL = STAMP;
+const { quietNow, isMeeting, meetingTitle, calendarMeetingNow, localMinutes, gapWaitMs } = await import('../lib/rules.mjs');
+const { noteCallEnded, lastCallEnded } = await import('../lib/state.mjs');
 
 // A fixed time zone with no daylight saving, so the tests read the same on any machine.
 const TZ = 'Asia/Tokyo'; // UTC+9
@@ -81,4 +88,33 @@ test('calendarMeetingNow picks the meeting you are in, the latest end when they 
   assert.equal(calendarMeetingNow(at('17:45'), r, list).summary, 'B');
   assert.equal(calendarMeetingNow(at('19:00'), r, list), null); // end is exclusive
   assert.equal(calendarMeetingNow(at('20:30'), r, list).summary, 'C');
+});
+
+// ---- gap between back-to-back calls (9-Dec: 8 calls in 90 s, each 0.0-0.6 s after the last) ----
+
+test('gap: the next call waits out what is left of gapSec after the previous call ended', () => {
+  const r = { gapSec: 10 };
+  const end = 1_000_000;
+  assert.equal(gapWaitMs(end, end + 300, r), 9700); // the 9-Dec case: next call 0.3 s later
+  assert.equal(gapWaitMs(end, end + 4000, r), 6000);
+  assert.equal(gapWaitMs(end, end + 10_000, r), 0);
+  assert.equal(gapWaitMs(end, end + 60_000, r), 0);
+});
+
+test('gap: no previous call, no rule, or a bad value waits nothing; capped at 60 s', () => {
+  assert.equal(gapWaitMs(null, 5000, { gapSec: 10 }), 0);
+  assert.equal(gapWaitMs(1000, 1000, {}), 0);
+  assert.equal(gapWaitMs(1000, 1000, { gapSec: 0 }), 0);
+  assert.equal(gapWaitMs(1000, 1000, { gapSec: 'soon' }), 0);
+  assert.equal(gapWaitMs(1000, 1000, { gapSec: -5 }), 0);
+  assert.equal(gapWaitMs(1000, 1000, { gapSec: 600 }), 60_000);
+  // A clock that went backwards never waits longer than the gap itself.
+  assert.equal(gapWaitMs(1_000_000, 0, { gapSec: 10 }), 10_000);
+});
+
+test('gap: a call that spoke stamps its end time, and the stamp reads back', () => {
+  assert.equal(lastCallEnded(), null);
+  noteCallEnded(123456789);
+  assert.equal(lastCallEnded(), 123456789);
+  assert.ok(STAMP.startsWith(os.tmpdir()), 'the test must never write the live stamp');
 });

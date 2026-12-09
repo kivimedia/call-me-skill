@@ -17,8 +17,8 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { Win } from './lib/win.mjs';
 import { findTranscript, tailEntries, sessionTitle, windowIdForExtHost, titleShows, registryEntry, registryByPid, speakable } from './lib/session.mjs';
-import { log } from './lib/state.mjs';
-import { readRules, quietNow, calendarMeetingNow, hhmm } from './lib/rules.mjs';
+import { log, noteCallEnded, lastCallEnded } from './lib/state.mjs';
+import { readRules, quietNow, calendarMeetingNow, hhmm, gapWaitMs } from './lib/rules.mjs';
 
 // call-me-any ships inside the call-me-skill package: the CLI is one folder up.
 const SKILL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -198,8 +198,23 @@ export async function callSession(o) {
   } finally {
     win.close();
     rec.ms = Date.now() - t0;
+    if (rec.spoke) noteCallEnded();
     log(rec);
   }
+}
+
+/**
+ * Back-to-back calls: wait until the rules' gapSec has passed since the last call that spoke
+ * ended, so you can answer the session you were just moved to. Call it while holding the lock.
+ * Returns the ms waited (0 = none).
+ */
+export async function waitForGap(onWait) {
+  const ms = gapWaitMs(lastCallEnded(), Date.now(), readRules());
+  if (ms > 0) {
+    if (onWait) onWait(ms);
+    await sleep(ms);
+  }
+  return ms;
 }
 
 /**
@@ -280,6 +295,7 @@ export async function callApp(o) {
   } finally {
     win.close();
     rec.ms = Date.now() - t0;
+    if (rec.spoke) noteCallEnded();
     log(rec);
   }
 }

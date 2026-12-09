@@ -8,6 +8,9 @@ export const FLAG = path.join(DIR, 'any-mode.json');
 export const LOG = path.join(DIR, 'any.log');
 const LOCK = path.join(DIR, 'any.lock');
 const SEEN = path.join(DIR, 'any-seen.json');
+// When the last call that spoke ended (the rules' gapSec counts from it). Tests point
+// CALL_ME_ANY_LAST_CALL at a scratch file: the live one holds back real calls.
+const LAST_CALL = process.env.CALL_ME_ANY_LAST_CALL || path.join(DIR, 'any-last-call-end.json');
 
 const ensure = () => fs.mkdirSync(DIR, { recursive: true });
 
@@ -45,8 +48,26 @@ export function tailLog(n = 10) {
   try { return fs.readFileSync(LOG, 'utf8').trim().split('\n').slice(-n); } catch { return []; }
 }
 
-/** One call at a time across all sessions. Stale after 4 minutes. */
-export async function withLock(fn, maxWaitMs = 240000) {
+/** A call spoke and is over: stamp the time, so the next one can keep the rules' gap. */
+export function noteCallEnded(at = Date.now()) {
+  try {
+    fs.mkdirSync(path.dirname(LAST_CALL), { recursive: true });
+    fs.writeFileSync(LAST_CALL, JSON.stringify({ at }));
+  } catch {}
+}
+
+/** When the last call that spoke ended (ms since epoch), or null. */
+export function lastCallEnded() {
+  try { const at = Number(JSON.parse(fs.readFileSync(LAST_CALL, 'utf8')).at); return Number.isFinite(at) ? at : null; } catch { return null; }
+}
+
+/**
+ * One call at a time across all sessions. A held lock goes stale 4 minutes after it was taken
+ * (a dead holder). A waiter keeps waiting up to 20 minutes: a burst of asks queues behind the
+ * lock, and with a gap between calls (rules gapSec) a 4-minute wait would let the tail of the
+ * queue give up and ring all at once.
+ */
+export async function withLock(fn, maxWaitMs = 20 * 60000) {
   ensure();
   const t0 = Date.now();
   for (;;) {

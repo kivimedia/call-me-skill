@@ -6,6 +6,7 @@
 // any-rules.json (every field optional):
 //   { "tz": "Europe/London",                       default: this machine's time zone
 //     "quiet": { "from": "23:00", "to": "07:00" }, { "off": true } turns quiet hours off
+//     "gapSec": 10,                                 seconds between back-to-back calls (default 0, max 60)
 //     "meetings": {
 //       "windows": true,                           Zoom / Google Meet windows hold calls
 //       "calendars": ["primary"],                  Google calendars to read (needs the gws CLI); [] = off
@@ -70,6 +71,26 @@ export function quietNow(now = new Date(), rules = readRules()) {
   const m = localMinutes(now, rules.tz);
   const inside = from < to ? m >= from && m < to : m >= from || m < to;
   return inside ? `quiet hours (${q.from}-${q.to})` : null;
+}
+
+// ---- gap between back-to-back calls ----
+
+export const MAX_GAP_SEC = 60; // gap + the 120 s idle wait must stay under the 240 s stale lock
+
+/** The rules' gap in seconds: 0 when unset or not a number, at most MAX_GAP_SEC. */
+export function gapSecOf(rules = readRules()) {
+  const g = Number(rules?.gapSec);
+  return Number.isFinite(g) && g > 0 ? Math.min(g, MAX_GAP_SEC) : 0;
+}
+
+/**
+ * How long the next call still waits so that gapSec passes after the previous call ended
+ * (lastEnd = ms since epoch, null = no call yet). Never more than the gap itself.
+ */
+export function gapWaitMs(lastEnd, now = Date.now(), rules = readRules()) {
+  const gap = gapSecOf(rules) * 1000;
+  if (!gap || lastEnd == null) return 0;
+  return Math.max(0, Math.min(gap, lastEnd + gap - now));
 }
 
 // ---- calendar ----

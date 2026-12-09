@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // call-me-skill any on|off|status|rules|install  (also: node any/toggle.mjs ...)
 //   on/rules options: --quiet 23:00-07:00|off  --meetings on|off  --calendar primary|off  --tz Area/City
+//                     --gap <seconds>|off (wait between back-to-back calls, max 60)
 //   install options:  --codex (also the ChatGPT app hooks)  --no-skills  --dry
 // Used by the /call-me-any and /call-me-off skills.
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setOn, isOn, flagInfo, tailLog, LOG } from './lib/state.mjs';
-import { RULES, readRules, writeRules, quietNow, calendarMeetings, calendarMeetingNow, hhmm } from './lib/rules.mjs';
+import { RULES, readRules, writeRules, quietNow, calendarMeetings, calendarMeetingNow, hhmm, gapSecOf, MAX_GAP_SEC } from './lib/rules.mjs';
 import { Win } from './lib/win.mjs';
 import { ensureHelper } from './lib/helper.mjs';
 
@@ -65,6 +66,12 @@ function applyRuleArgs(argv) {
     try { new Intl.DateTimeFormat('en-GB', { timeZone: tz }); } catch { throw new Error(`--tz wants a time zone like Europe/London, got "${tz}"`); }
     r.tz = tz; changed = true;
   }
+  const ga = opt('--gap');
+  if (ga) {
+    const g = /^off$/i.test(ga) ? 0 : Number(ga);
+    if (!Number.isFinite(g) || g < 0 || g > MAX_GAP_SEC) throw new Error(`--gap wants seconds from 0 to ${MAX_GAP_SEC} or off, got "${ga}"`);
+    r.gapSec = g; changed = true;
+  }
   if (changed) writeRules(r);
 }
 
@@ -75,7 +82,9 @@ function describeRules() {
   if (r.meetings?.windows !== false) parts.push('a Zoom or Google Meet window is open');
   if (r.meetings?.calendars?.length) parts.push(`your calendar (${r.meetings.calendars.join(', ')}) shows a meeting`);
   const m = parts.length ? `held while ${parts.join(' or ')}, then called` : 'meetings not checked';
-  return [`quiet hours: ${q}`, `meetings: ${m}`];
+  const g = gapSecOf(r);
+  const gap = g ? `at least ${g} s after the previous call ends` : 'right after the previous call ends';
+  return [`quiet hours: ${q}`, `meetings: ${m}`, `back-to-back calls: ${gap}`];
 }
 
 async function rightNow() {

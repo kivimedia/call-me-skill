@@ -17,7 +17,7 @@ import {
   APPS, eventOf, scope, chatLink, appMessage, pickWindow,
   cursorLastAssistant, cursorStillWaiting, codexLastAssistant, codexStillWaiting, codexTitle, cursorTitle,
 } from './lib/apps.mjs';
-import { callApp, waitOutMeeting } from './call.mjs';
+import { callApp, waitOutMeeting, waitForGap } from './call.mjs';
 import { quietNow } from './lib/rules.mjs';
 import { helperHandoff } from './lib/helper.mjs';
 
@@ -139,6 +139,8 @@ async function worker(file) {
   }
 
   await withLock(async () => {
+    // Back-to-back calls: the rules' gap first, then the checks (you may answer meanwhile).
+    await waitForGap((ms) => log({ ...base, result: `waiting ${Math.round(ms / 1000)} s after the previous call` }));
     if (!on()) { log({ ...base, result: 'skipped: mode turned off' }); return; }
     const q2 = quietNow();
     if (q2) { log({ ...base, result: `skipped: ${q2}` }); return; }

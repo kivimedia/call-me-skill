@@ -114,6 +114,7 @@ session links without an "Allow?" dialog.
 call-me-skill any status                          # health check + last decisions
 call-me-skill any rules --quiet 22:30-07:30       # or --quiet off
 call-me-skill any rules --calendar primary        # needs the gws CLI signed in
+call-me-skill any rules --gap 10                  # 10 s between back-to-back calls
 ```
 
 No AI tokens are spent deciding when to call; each new spoken sentence uses

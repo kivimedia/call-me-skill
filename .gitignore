@@ -41,6 +41,9 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# Internal plans (public repo)
+plans/
+
 # Test artifacts
 coverage/
 .nyc_output/

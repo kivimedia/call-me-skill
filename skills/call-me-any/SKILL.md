@@ -20,7 +20,9 @@ This skill creates it.
    calls 23:00-07:00 in this machine's time zone, calls held while a Zoom or Google Meet window is
    open). If the user's words change them, pass flags: `--quiet 22:30-07:30` (or `--quiet off`),
    `--meetings on|off`, `--calendar primary|off` (also hold during meetings on their Google
-   calendar; needs the `gws` CLI signed in), `--tz Area/City`. `call-me-skill any rules ...`
+   calendar; needs the `gws` CLI signed in), `--tz Area/City`, `--gap <seconds>|off` (wait
+   between back-to-back calls so the user can answer one before the next moves them; default
+   0, max 60). `call-me-skill any rules ...`
    changes them without turning the mode on.
 2. Reply in two or three short lines: it is on, what it does, the quiet hours and meeting rule in
    force, and that `/call-me-off` turns it off.
@@ -63,6 +65,9 @@ Do not call the user to test it unless they ask; the first real decision will ca
   ids, case numbers, emails and links are cut from the title), then waits until the keyboard and
   mouse are idle for 1.5 s, then opens `vscode://anthropic.claude-code/open?session=<id>&windowId=<n>`
   so VS Code reveals that session's tab and focuses its window. Win+Ctrl+J also jumps to it.
+- Back-to-back: one call at a time across all sessions. With `gapSec` set, the next call waits
+  until that many seconds have passed since the previous call ended (logged "waiting N s after
+  the previous call"), then re-checks that the ask is still open.
 - Cost: no AI tokens (plain scripts). Each NEW sentence uses ElevenLabs credits (about one per
   character); wording is stable per message and clips are cached, so repeats cost nothing.
 - Every decision is one line in `~/.config/call-me-skill/any.log`
